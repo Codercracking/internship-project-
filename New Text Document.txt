@@ -1,0 +1,99 @@
+Create a complete mobile application called "Cyber Cop Clone" that helps users report cyber crimes and learn about cyber security awareness.
+
+Platform:
+- Android (Flutter or React Native preferred)
+- Backend: Firebase or Node.js with MongoDB
+- Admin Panel: Web-based dashboard
+
+Core Features:
+
+1. User Authentication
+- Login / Signup with Email and OTP
+- Forgot password option
+- Secure authentication
+- User profile with name, phone, and email
+
+2. Dashboard
+- Welcome message
+- Quick action buttons
+    - Report Crime
+    - Track Complaint
+    - Cyber Awareness
+    - Emergency Contact
+    - Help & Support
+
+3. Report Cyber Crime
+- Form with:
+    - Name
+    - Phone Number
+    - Email
+    - Crime Type (Phishing, Hacking, Fraud, etc.)
+    - Description
+    - Date of Incident
+    - Upload Screenshot or Proof
+- Submit button
+- Save to database
+- Generate complaint ID
+
+4. Track Complaint
+- Enter Complaint ID
+- Show status:
+    - Pending
+    - In Progress
+    - Resolved
+
+5. Cyber Awareness Section
+- Show articles on:
+    - Phishing attacks
+    - Password safety
+    - Social media scams
+    - Online fraud
+- Cards layout
+- Read more option
+
+6. Emergency Contacts
+- Cyber Crime Helpline
+- Police
+- Support Email
+
+7. Notifications
+- Complaint updates
+- Security alerts
+
+8. Admin Panel
+- View complaints
+- Change status
+- Delete reports
+- View users
+
+9. UI Design
+- Dark blue cyber theme
+- Police-style interface
+- Modern cards
+- Icons
+- Responsive layout
+
+10. Security
+- Encrypt user data
+- Secure API
+- Validate inputs
+
+Technical Requirements:
+- Clean code
+- Modular structure
+- API integration
+- Database integration
+- Error handling
+
+Extra Features:
+- Dark Mode
+- Multi-language
+- Live Chat
+- AI chatbot for cyber advice
+
+Output:
+- Full source code
+- Folder structure
+- Database schema
+- API endpoints
+- Installation steps

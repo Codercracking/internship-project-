@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Search - CyberCop OSINT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 3D Background Canvas -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container"></div>
+
+    <div class="main-wrapper tool-page">
+        <a href="index.html#dashboard" class="back-btn">< BACK</a>
+        
+        <div class="tool-container" data-tilt data-tilt-max="5" data-tilt-speed="400" data-tilt-glare="true" data-tilt-max-glare="0.2">
+            <div class="tool-header">
+                <h1>USER SEARCH MODULE</h1>
+                <p>Scan 100+ platforms for overlapping username usage.</p>
+            </div>
+            
+            <form onsubmit="window.handleUserScan(event)">
+                <div class="input-group">
+                    <input type="text" id="userInput" class="cyber-input" placeholder="e.g. shadow_hacker99" autocomplete="off">
+                </div>
+                <button type="submit" class="scan-btn">SEARCH NETWORKS</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.1/vanilla-tilt.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

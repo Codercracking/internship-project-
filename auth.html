@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication - CyberCop</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+    <div id="toast-container"></div>
+
+    <div class="auth-wrapper">
+        <!-- Login Form -->
+        <div class="auth-box glass-panel" id="login-box">
+            <h2>SECURE LOGIN</h2>
+            <form id="login-form">
+                <input type="text" id="l-email" class="cyber-input" placeholder="Operator Email or Username" required autocomplete="off">
+                <input type="password" id="l-pass" class="cyber-input" placeholder="Passphrase" required autocomplete="off">
+                <button type="submit" class="cyber-btn" style="width: 100%;">AUTHENTICATE</button>
+            </form>
+            <p>New operative? <a href="#" class="toggle-auth">Request Clearance</a></p>
+        </div>
+
+        <!-- Register Form -->
+        <div class="auth-box glass-panel hidden" id="register-box">
+            <h2>REQUEST CLEARANCE</h2>
+            <form id="register-form">
+                <input type="text" id="r-user" class="cyber-input" placeholder="Codename (Username)" required autocomplete="off">
+                <input type="email" id="r-email" class="cyber-input" placeholder="Secure Email" required autocomplete="off">
+                <input type="password" id="r-pass" class="cyber-input" placeholder="Passphrase" required autocomplete="off">
+                <button type="submit" class="cyber-btn" style="width: 100%;">REGISTER NODE</button>
+            </form>
+            <p>Already registered? <a href="#" class="toggle-auth">Return to Login</a></p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="js/tools.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

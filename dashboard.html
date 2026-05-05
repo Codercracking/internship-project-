@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CyberCop OSINT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+    <div id="toast-container"></div>
+
+    <div class="layout-wrapper">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar glass-panel">
+            <div class="sidebar-header">
+                <h2>CyberCop</h2>
+                <p>Welcome, <span class="dynamic-username text-cyan">Operator</span></p>
+            </div>
+            <ul class="sidebar-nav" id="sidebar-categories">
+                <!-- Injected via JS -->
+            </ul>
+            <div style="margin-top: auto; padding: 20px;">
+                <button id="logout-btn" class="cyber-btn danger" style="width: 100%;">DISCONNECT</button>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard Area -->
+        <main class="main-content">
+            
+            <!-- User Stats Panel -->
+            <section class="glass-panel" style="padding: 20px;">
+                <h2 style="font-family: var(--font-heading); color: var(--neon-cyan); margin-bottom: 20px;">OPERATIVE ACTIVITY</h2>
+                <div class="stats-grid">
+                    <div class="stat-card glass-panel">
+                        <h3>Total Queries</h3>
+                        <div class="stat-value" id="stat-total">0</div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <h3>Tools Available</h3>
+                        <div class="stat-value" id="stat-tools">30</div>
+                    </div>
+                </div>
+
+                <div class="table-responsive" style="margin-top: 30px; max-height: 250px; overflow-y: auto;">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Tool Used</th>
+                                <th>Target Query</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <!-- Injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Tools Grid Render Area -->
+            <section id="tools-container" style="margin-top: 20px;">
+                <!-- Injected via JS -->
+            </section>
+            
+            <footer style="text-align: center; padding: 20px; color: var(--text-muted); font-size: 0.8rem; border-top: 1px solid var(--border-glass); margin-top: auto;">
+                Developed by <span class="text-cyan">Shiven Rojasara</span> &copy; 2026. Make the platform look and behave like a real professional cybersecurity intelligence SaaS product with high accuracy, smooth 3D UI, and scalable architecture.
+            </footer>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.1/vanilla-tilt.min.js"></script>
+    <script src="js/tools.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Render Categories to Sidebar
+            const cats = getOSINTCategories();
+            const sidebar = document.getElementById('sidebar-categories');
+            const toolsContainer = document.getElementById('tools-container');
+
+            sidebar.innerHTML = `<li><a href="#dashboard" class="active">Overview</a></li>`;
+            
+            Object.keys(cats).forEach(cat => {
+                sidebar.innerHTML += `<li><a href="#cat-${cat}">${cat} Intelligence</a></li>`;
+                
+                // Build Grid sections
+                let html = `<div class="tool-category" id="cat-${cat}">
+                                <h2>${cat} MODULES</h2>
+                                <div class="tools-grid">`;
+                
+                cats[cat].forEach(t => {
+                    html += `
+                        <a href="tool.html?id=${t.id}" class="tool-card glass-panel" data-tilt data-tilt-max="5" data-tilt-speed="400">
+                            <div class="icon">${t.icon}</div>
+                            <h3>${t.name}</h3>
+                            <p>${t.desc}</p>
+                        </a>
+                    `;
+                });
+                
+                html += `</div></div>`;
+                toolsContainer.innerHTML += html;
+            });
+
+            // Re-init vanilla tilt for newly injected DOM
+            if(typeof VanillaTilt !== 'undefined') {
+                VanillaTilt.init(document.querySelectorAll("[data-tilt]"), { max: 5, speed: 400 });
+            }
+
+            // Render History & Stats
+            document.getElementById('stat-tools').innerText = OSINT_TOOLS.length;
+            const history = App.getHistory();
+            document.getElementById('stat-total').innerText = history.length;
+            
+            const tbody = document.getElementById('history-body');
+            if (history.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No activity logged yet.</td></tr>`;
+            } else {
+                tbody.innerHTML = history.map(h => `
+                    <tr>
+                        <td style="color: var(--text-muted);">${new Date(h.timestamp).toLocaleString()}</td>
+                        <td style="color: var(--neon-cyan);">${h.toolName}</td>
+                        <td style="font-family: var(--font-body);">${h.query}</td>
+                        <td class="text-green">${h.status}</td>
+                    </tr>
+                `).join('');
+            }
+        });
+    </script>
+</body>
+</html>

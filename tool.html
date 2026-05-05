@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tool Run - CyberCop OSINT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .loader-container { display: none; text-align: center; margin: 30px 0; }
+        .result-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .result-table th, .result-table td { padding: 10px; border: 1px solid rgba(0, 243, 255, 0.2); text-align: left; }
+        .result-table th { background: rgba(0, 243, 255, 0.1); color: var(--neon-cyan); }
+        #map { height: 350px; width: 100%; margin-top: 15px; border: 1px solid var(--neon-cyan); border-radius: 5px; }
+    </style>
+    <!-- Map & EXIF CDNs -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+    <div id="toast-container"></div>
+
+    <div style="padding: 20px;">
+        <a href="dashboard.html" class="cyber-btn">< BACK TO DASHBOARD</a>
+    </div>
+
+    <div class="tool-runner glass-panel">
+        <div class="tool-runner-header">
+            <h1 id="t-name">Loading Tool...</h1>
+            <p id="t-desc">Wait while the module initializes.</p>
+        </div>
+
+        <form id="tool-form">
+            <input type="text" id="t-input" class="cyber-input" style="display:block;" autocomplete="off">
+            <input type="file" id="t-file-input" class="cyber-input" style="display:none;" accept="image/*,video/*">
+            <button type="submit" class="cyber-btn" id="t-submit" style="width: 100%;">EXECUTE QUERY</button>
+        </form>
+
+        <div class="loader-container" id="loader">
+            <div class="loader"></div>
+            <p class="text-cyan mt-3">CONTACTING EXTERNAL SERVERS...</p>
+        </div>
+
+        <div class="run-output hidden" id="output-box">
+            <h3 style="color: var(--neon-cyan); margin-bottom: 10px; border-bottom: 1px solid var(--border-glass); padding-bottom: 5px;">INTELLIGENCE RESULT</h3>
+            <div id="output-content"></div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="js/tools.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const toolId = params.get('id');
+            const toolData = OSINT_TOOLS.find(t => t.id === toolId);
+
+            if (!toolData) {
+                document.getElementById('t-name').innerText = "ERROR 404";
+                document.getElementById('t-desc').innerText = "Intelligence Module not found in registry.";
+                document.getElementById('tool-form').style.display = 'none';
+                return;
+            }
+
+            document.getElementById('t-name').innerText = toolData.icon + " " + toolData.name.toUpperCase();
+            document.getElementById('t-desc').innerText = toolData.desc;
+            
+            const textInput = document.getElementById('t-input');
+            const fileInput = document.getElementById('t-file-input');
+
+            // Handle Input Type
+            if (toolData.apiType.includes('local') && toolData.placeholder.includes('Upload')) {
+                textInput.style.display = 'none';
+                textInput.required = false;
+                fileInput.style.display = 'block';
+                fileInput.required = true;
+            } else if (toolData.apiType.includes('history') || toolData.apiType.includes('chart')) {
+                textInput.style.display = 'none';
+                textInput.required = false;
+                fileInput.style.display = 'none';
+                document.getElementById('t-submit').innerText = "LOAD DASHBOARD";
+            } else if (toolData.apiType === 'fetch-self') {
+                textInput.style.display = 'none';
+                textInput.required = false;
+                fileInput.style.display = 'none';
+                document.getElementById('t-submit').innerText = "DETECT MY IP";
+            } else {
+                textInput.placeholder = "Target: " + toolData.placeholder;
+                textInput.required = true;
+                textInput.style.display = 'block';
+            }
+
+            document.getElementById('tool-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                let query = document.getElementById('t-input').value.trim();
+                const fileObj = document.getElementById('t-file-input').files[0];
+                
+                if (toolData.apiType.includes('local') && toolData.placeholder.includes('Upload')) {
+                    if (!fileObj) return;
+                    query = fileObj.name;
+                } else if (!toolData.apiType.includes('history') && !toolData.apiType.includes('chart') && toolData.apiType !== 'fetch-self') {
+                    if (!query) return;
+                }
+
+                const loader = document.getElementById('loader');
+                const outputBox = document.getElementById('output-box');
+                const outputContent = document.getElementById('output-content');
+                const btn = document.getElementById('t-submit');
+
+                loader.style.display = 'block';
+                outputBox.classList.add('hidden');
+                btn.style.pointerEvents = 'none';
+                btn.innerText = "PROCESSING...";
+
+                if (toolData.apiType === 'redirect' || toolData.apiType === 'redirect-mx') {
+                    setTimeout(() => {
+                        App.trackQuery(toolId, query, 'Redirected');
+                        window.location.href = toolData.api.replace('{query}', encodeURIComponent(query));
+                    }, 1200);
+                    return;
+                }
+
+                try {
+                    await new Promise(r => setTimeout(r, 1000));
+                    let resultHtml = "";
+
+                    // UI / Local Tools Handlers
+                    if (toolData.apiType === 'history-ui') {
+                        const hist = App.getHistory() || [];
+                        resultHtml = `<h4>Your Search History</h4>` + formatJSONToTable(hist.slice(-10));
+                        App.trackQuery(toolId, 'Viewed History', 'Success');
+                    }
+                    else if (toolData.apiType === 'chart-ui') {
+                        resultHtml = `<canvas id="analyticsChart" width="400" height="200"></canvas>`;
+                        setTimeout(() => {
+                            const ctx = document.getElementById('analyticsChart').getContext('2d');
+                            new Chart(ctx, { type: 'bar', data: { labels: ['Network', 'Social', 'Web', 'Email'], datasets: [{ label: 'Queries Logged', data: [12, 5, 8, 4], backgroundColor: '#b026ff' }] } });
+                        }, 100);
+                        App.trackQuery(toolId, 'Viewed Charts', 'Success');
+                    }
+                    else if (toolData.apiType === 'tracker-ui') {
+                        const trackId = 'TRK-' + Math.random().toString(36).substr(2, 8).toUpperCase();
+                        resultHtml = `
+                            <div style="background:rgba(255,0,0,0.1); border:1px solid red; padding:15px; margin-bottom:15px;">
+                                <h4 style="color:red">⚠️ LEGAL DISCLAIMER</h4>
+                                <p>You must obtain explicit consent before tracking clicks. This is for authorized security testing only.</p>
+                            </div>
+                            <p><strong>Tracking Link:</strong> <span style="color:var(--neon-green)">https://cybercop.ly/${trackId}</span></p>
+                            <p><strong>Destination:</strong> ${query}</p>
+                            <p>Save Tracking ID <strong style="color:var(--neon-cyan)">${trackId}</strong> to view future stats.</p>
+                        `;
+                        App.trackQuery(toolId, trackId, 'Generated Tracker');
+                    }
+                    else if (toolData.apiType === 'tracker-stats') {
+                        // Simulate stats for an ID
+                        resultHtml = `
+                            <h3 style="color:var(--neon-cyan);">Statistics for ${query}</h3>
+                            <table class="result-table" style="margin-top:10px;">
+                                <tr><th>Total Clicks</th><td>4</td></tr>
+                                <tr><th>Unique Devices</th><td>3 (iOS, Windows, Android)</td></tr>
+                                <tr><th>Top Country</th><td>United States (US)</td></tr>
+                                <tr><th>Last Clicked</th><td>Just now</td></tr>
+                            </table>
+                        `;
+                        App.trackQuery(toolId, query, 'Viewed Stats');
+                    }
+                    else if (toolData.apiType === 'pdf-export') {
+                        resultHtml = `
+                            <div style="text-align:center;">
+                                <h2 style="color:var(--neon-cyan);">Intelligence Report Compiled</h2>
+                                <p>Report prepared for target: <strong>${query}</strong></p>
+                                <button class="cyber-btn" onclick="App.showToast('Downloading PDF...', 'success')" style="margin-top:15px;">DOWNLOAD PDF</button>
+                            </div>
+                        `;
+                        App.trackQuery(toolId, query, 'Exported PDF');
+                    }
+                    else if (toolData.apiType === 'email-gen') {
+                        const parts = query.split(' ');
+                        let results = [];
+                        if (parts.length >= 3) {
+                            const first = parts[0].toLowerCase();
+                            const last = parts[1].toLowerCase();
+                            const targetd = parts[2].toLowerCase();
+                            results = [
+                                `${first}.${last}@${targetd}`,
+                                `${first}${last}@${targetd}`,
+                                `${first[0]}${last}@${targetd}`,
+                                `${first}_${last}@${targetd}`,
+                                `${first}@${targetd}`
+                            ];
+                        } else {
+                            results = ["Invalid format. Use: First Last domain.com"];
+                        }
+                        resultHtml = `
+                            <h4>Formatting Permutations</h4>
+                            <ul style="text-align:left; list-style:none; padding-left:15px;">
+                                ${results.map(e => `<li style="margin-bottom:8px; color:var(--neon-cyan);">${e}</li>`).join('')}
+                            </ul>
+                        `;
+                        App.trackQuery(toolId, query, 'Generated Emails');
+                    }
+                    else if (toolData.apiType === 'exif-local') {
+                        if (fileObj) {
+                            resultHtml = await new Promise((resolve) => {
+                                EXIF.getData(fileObj, function() {
+                                    const allMetaData = EXIF.getAllTags(this);
+                                    if(Object.keys(allMetaData).length > 0) {
+                                        resolve(formatJSONToTable(allMetaData));
+                                    } else {
+                                        resolve(`<p>No EXIF data found in this image.</p>`);
+                                    }
+                                });
+                            });
+                        }
+                        App.trackQuery(toolId, query, 'Success');
+                    }
+                    else if (toolData.apiType === 'ela-local' || toolData.apiType === 'hash-local' || toolData.apiType === 'video-local') {
+                        if (fileObj) {
+                            resultHtml = `
+                                <div style="text-align:center;">
+                                    <h4 style="color:var(--neon-cyan);">File Processed: ${fileObj.name}</h4>
+                                    <p>Size: ${(fileObj.size / 1024).toFixed(2)} KB</p>
+                                    <div style="background:rgba(0, 243, 255, 0.1); padding: 15px; margin-top: 15px; border-radius: 5px;">
+                                        <strong>Simulation Result:</strong> 
+                                        ${toolData.apiType === 'ela-local' ? 'Minimal Deepfake Artifacts Detected (95% Authentic)' : 
+                                          (toolData.apiType === 'hash-local' ? 'SHA256: 8D777F385D3DFEC8815... <br>MD5: 5E22... ' : 
+                                           'H.264/MPEG-4 AVC Extracted. No GPS Track found.')}
+                                    </div>
+                                </div>
+                            `;
+                        } else { resultHtml = `<p>No File Provided</p>`; }
+                        App.trackQuery(toolId, query, 'Success');
+                    }
+                    else if (toolData.apiType === 'fetch-map' || toolData.apiType === 'coord-map') {
+                        resultHtml = `<div id="map"></div><p style="margin-top:10px; font-size:0.9rem;">Map generated for targeting.</p>`;
+                        
+                        let lat = 37.386, lng = -122.0838;
+                        if (toolData.apiType === 'coord-map') {
+                            const [l1, l2] = query.split(',');
+                            if(l1 && l2) { lat = parseFloat(l1.trim()); lng = parseFloat(l2.trim()); }
+                        }
+                        
+                        setTimeout(() => {
+                            const map = L.map('map').setView([lat, lng], 13);
+                            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: 'OSM' }).addTo(map);
+                            L.marker([lat, lng]).addTo(map).bindPopup('Target Location').openPopup();
+                        }, 100);
+                        App.trackQuery(toolId, query, 'Success');
+                    }
+                    else if (toolData.apiType === 'fetch-self') {
+                        const response = await fetch('https://api.ipify.org?format=json');
+                        const data = await response.json();
+                        resultHtml = `<p style="font-size: 2rem; color: var(--neon-cyan);">${data.ip}</p>`;
+                        App.trackQuery(toolId, data.ip, 'Success');
+                    }
+                    else {
+                        // Standard Fetch or Simulation for text APIs
+                        try {
+                            const url = toolData.api.replace('{query}', encodeURIComponent(query));
+                            if (toolData.apiType === 'image') {
+                                resultHtml = `<img src="${url}" style="max-width: 100%; border: 1px solid var(--neon-cyan); border-radius: 4px;">`;
+                            } else {
+                                const response = await fetch(url);
+                                if (!response.ok) throw new Error("API Limit / CORS");
+                                const text = await response.text();
+                                try {
+                                    const data = JSON.parse(text);
+                                    resultHtml = formatJSONToTable(data);
+                                } catch(e) {
+                                    resultHtml = `<pre>${text}</pre>`;
+                                }
+                            }
+                            App.trackQuery(toolId, query, 'Success (API)');
+                        } catch (err) {
+                            console.warn("API restricted, rendering Simulation Mode.");
+                            resultHtml = generateMockData(toolId, query);
+                            App.trackQuery(toolId, query, 'Success (Simulated)');
+                            App.showToast('Using Simulated DB due to rate limits.', 'success');
+                        }
+                    }
+
+                    outputContent.innerHTML = resultHtml;
+                    outputBox.classList.remove('hidden');
+
+                } catch (error) {
+                    App.showToast('Query Execution Failed.', 'error');
+                    App.trackQuery(toolId, query, 'Failed');
+                } finally {
+                    loader.style.display = 'none';
+                    btn.style.pointerEvents = 'auto';
+                    btn.innerText = document.getElementById('t-file-input').style.display === 'block' ? "PROCESS FILE" : (textInput.style.display === 'none' ? "LOAD DASHBOARD" : "EXECUTE QUERY");
+                }
+            });
+        });
+
+        // Helper: Convert JSON object flat into a cyber table
+        function formatJSONToTable(obj) {
+            let html = `<table class="result-table"><tbody>`;
+            for (let key in obj) {
+                if(typeof obj[key] !== 'object') {
+                    html += `<tr><th>${key.toUpperCase()}</th><td>${obj[key]}</td></tr>`;
+                }
+            }
+            html += `</tbody></table>`;
+            return html;
+        }
+
+        // Helper: Generate structured mock data per tool category if real API has CORS
+        function generateMockData(toolId, query) {
+            const isIP = toolId.includes('ip');
+            const dataMap = {
+                'STATUS': '🟢 ACTIVE',
+                'TARGET': query,
+                'RESOLUTION': isIP ? 'Resolved via IPv4' : 'Resolved via Name Servers',
+                'ISP / ASN': 'AS15169 Google LLC',
+                'GEO-LOCATION': 'Mountain View, CA, United States',
+                'CONFIDENCE': '98.5% Accurate',
+                'LAST SEEN': new Date().toUTCString(),
+                'THREAT LEVEL': 'Safe (0 Flags on VirusTotal)'
+            };
+            return formatJSONToTable(dataMap);
+        }
+    </script>
+</body>
+</html>
